@@ -1,0 +1,68 @@
+<!doctype html><html><head><title>Smoke Test Bakery</title></head><body><h1>Smoke Test Bakery</h1><form><input name="name"><input name="email"><textarea name="message"></textarea><button type="submit">Send</button></form>
+<script data-corvane-form-capture="true">
+(function() {
+  document.addEventListener('submit', async function(e) {
+    var form = e.target;
+    if (!form || form.tagName !== 'FORM') return;
+    e.preventDefault();
+    var btn = form.querySelector('button[type="submit"], input[type="submit"], button:not([type])');
+    var origText = btn ? (btn.textContent || btn.value || 'Submit') : '';
+    if (btn) {
+      btn.disabled = true;
+      if (btn.textContent !== undefined) btn.textContent = 'Sending...';
+    }
+    var data = {};
+    try {
+      var fd = new FormData(form);
+      fd.forEach(function(v, k) { data[k] = String(v || ''); });
+    } catch (err) {}
+    var inputs = form.querySelectorAll('input, textarea, select');
+    inputs.forEach(function(el, i) {
+      if (el.type === 'submit' || el.type === 'button') return;
+      var key = el.name || el.id || el.placeholder || el.type || ('field_' + i);
+      if (data[key] === undefined || data[key] === '') {
+        data[key] = String(el.value || '');
+      }
+    });
+    var notice = form.querySelector('[data-corvane-form-status]');
+    if (!notice) {
+      notice = document.createElement('div');
+      notice.setAttribute('data-corvane-form-status', 'true');
+      notice.setAttribute('role', 'status');
+      notice.style.cssText = 'margin-top:12px;padding:12px 14px;border-radius:8px;font-size:14px;font-weight:500;line-height:1.4;';
+      form.appendChild(notice);
+    }
+    try {
+      var res = await fetch("/api/public/forms/smoke-test-bakery-e590c13a", {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fields: data, pageUrl: window.location.href })
+      });
+      var json = await res.json().catch(function() { return {}; });
+      if (res.ok) {
+        notice.style.background = '#ecfdf5';
+        notice.style.color = '#065f46';
+        notice.style.border = '1px solid #a7f3d0';
+        notice.textContent = json.message || 'Thanks — your message was received.';
+        form.reset();
+      } else {
+        notice.style.background = '#fef2f2';
+        notice.style.color = '#991b1b';
+        notice.style.border = '1px solid #fecaca';
+        notice.textContent = json.error || 'Could not send your message. Please try again.';
+      }
+    } catch (err) {
+      notice.style.background = '#fef2f2';
+      notice.style.color = '#991b1b';
+      notice.style.border = '1px solid #fecaca';
+      notice.textContent = 'Connection error. Please try calling directly or try again.';
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        if (btn.textContent !== undefined) btn.textContent = origText;
+      }
+    }
+  }, true);
+})();
+</script>
+</body></html>
